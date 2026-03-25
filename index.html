@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cartas Contra a Humanidade BR</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+
+<!-- ─── FIREBASE ─── -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<style>
+/* ══════════════════════════════════════════
+   RESET & VARIABLES
+══════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --ink:     #0c0c0c;
+  --paper:   #f4f0e8;
+  --yellow:  #e9d94e;
+  --red:     #c0392b;
+  --muted:   rgba(244,240,232,0.35);
+  --border:  rgba(244,240,232,0.12);
+}
+html, body {
+  height: 100%;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: 'Space Mono', monospace;
+  font-size: 14px;
+  overflow-x: hidden;
+}
+
+/* grain overlay */
+body::after {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23g)' opacity='0.035'/%3E%3C/svg%3E");
+  opacity: .55;
+}
+
+/* ══════════════════════════════════════════
+   TYPOGRAPHY HELPERS
+══════════════════════════════════════════ */
+.display { font-family: 'Bebas Neue', sans-serif; letter-spacing: 2px; }
+.label   { font-size: 10px; letter-spacing: 4px; text-transform: uppercase; color: var(--muted); }
+.mono    { font-family: 'Space Mono', monospace; }
+
+/* ══════════════════════════════════════════
+   SCREENS
+══════════════════════════════════════════ */
+.screen { display: none; min-height: 100vh; flex-direction: column; }
+.screen.on { display: flex; }
+
+/* ══════════════════════════════════════════
+   SCREEN: CONFIG (firebase setup)
+══════════════════════════════════════════ */
+#s-config {
+  align-items: center; justify-content: center;
+  padding: 2rem 1rem;
+  background: repeating-linear-gradient(-55deg, transparent, transparent 48px,
+    rgba(255,255,255,.018) 48px, rgba(255,255,255,.018) 49px);
+}
+.config-box {
+  width: 100%; max-width: 480px;
+  border: 1px solid var(--border);
+  padding: 40px 36px;
+  background: rgba(255,255,255,.03);
+}
+.big-logo { font-size: clamp(52px,11vw,88px); line-height:.88; margin-bottom: 6px; }
+.tagline  { color: var(--yellow); margin-bottom: 36px; }
+
+.field-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
+.field-group label { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); }
+.field-group input, .field-group select {
+  background: rgba(255,255,255,.06);
+  border: 1px solid var(--border);
+  color: var(--paper);
+  font-family: 'Space Mono', monospace;
+  font-size: 13px;
+  padding: 11px 14px;
+  outline: none;
+  width: 100%;
+  transition: border-color .2s;
+}
+.field-group input:focus, .field-group select:focus { border-color: var(--yellow); }
+.field-group input::placeholder { color: rgba(244,240,232,.25); }
+.field-group select option { background: #1a1a1a; }
+
+.btn {
+  font-family: 'Space Mono', monospace;
+  font-size: 12px; font-weight: 700;
+  letter-spacing: 2px; text-transform: uppercase;
+  cursor: pointer; border: none;
+  transition: all .15s;
+  padding: 13px 24px;
+}
+.btn-y  { background: var(--yellow); color: var(--ink); }
+.btn-y:hover  { background: #f0e050; transform: translateY(-1px); }
+.btn-y:active { transform: none; }
+.btn-w  { background: var(--paper); color: var(--ink); }
+.btn-w:hover  { background: #fff; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.btn-w:active { transform: none; box-shadow: none; }
+.btn-w:disabled { opacity:.3; cursor:not-allowed; transform:none; box-shadow:none; }
+.btn-ghost {
+  background: transparent; color: var(--paper);
+  border: 1px solid var(--border);
+  padding: 10px 18px;
+}
+.btn-ghost:hover { border-color: rgba(244,240,232,.4); }
+
+.config-note {
+  font-size: 11px; color: var(--muted);
+  line-height: 1.7; margin-top: 10px;
+}
+.config-note a { color: var(--yellow); }
+
+/* ══════════════════════════════════════════
+   SCREEN: LOBBY
+══════════════════════════════════════════ */
+#s-lobby {
+  align-items: center; justify-content: center;
+  padding: 2rem 1rem;
+}
+.lobby-box { width: 100%; max-width: 440px; }
+.lobby-title { font-size: 36px; margin-bottom: 4px; }
+.room-code-display {
+  display: flex; align-items: center; gap: 12px;
+  margin: 20px 0;
+  background: rgba(233,217,78,.08);
+  border: 1px solid rgba(233,217,78,.25);
+  padding: 16px 20px;
+}
+.room-code-big { font-size: 32px; letter-spacing: 6px; color: var(--yellow); font-weight: 700; }
+.copy-btn { background: none; border: none; cursor: pointer; color: var(--yellow); font-size: 18px; padding: 4px; }
+.lobby-hint { font-size: 11px; color: var(--muted); margin-bottom: 20px; line-height: 1.6; }
+
+.players-lobby { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; min-height: 60px; }
+.lobby-player {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px;
+  background: rgba(255,255,255,.05);
+  border: 1px solid var(--border);
+  animation: slideIn .2s ease;
+}
+@keyframes slideIn { from { opacity:0; transform: translateX(-10px); } to { opacity:1; transform:none; } }
+.lobby-player .you-badge {
+  font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--yellow); background: rgba(233,217,78,.12);
+  padding: 2px 8px; border: 1px solid rgba(233,217,78,.2);
+}
+.lobby-player .host-badge {
+  font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+  color: rgba(244,240,232,.5);
+  padding: 2px 8px; border: 1px solid var(--border);
+}
+.lobby-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* ══════════════════════════════════════════
+   SCREEN: GAME
+══════════════════════════════════════════ */
+#s-game { flex-direction: column; }
+
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap; gap: 10px; flex-shrink: 0;
+}
+.topbar-left { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.tbar-logo { font-size: 20px; color: var(--yellow); }
+.tag {
+  font-size: 10px; letter-spacing: 3px; text-transform: uppercase;
+  padding: 4px 10px; border: 1px solid var(--border); color: var(--muted);
+}
+.tag-y { border-color: rgba(233,217,78,.3); color: var(--yellow); background: rgba(233,217,78,.08); }
+
+.scores-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.score-chip {
+  font-size: 11px; padding: 4px 12px;
+  background: rgba(255,255,255,.05); border: 1px solid var(--border);
+  color: rgba(244,240,232,.55);
+  transition: all .3s;
+}
+.score-chip.me   { border-color: rgba(244,240,232,.25); color: var(--paper); }
+.score-chip.czar { background: rgba(233,217,78,.08); border-color: rgba(233,217,78,.25); color: var(--yellow); }
+.score-chip .n   { font-weight:700; color: var(--paper); margin-left: 5px; }
+
+.game-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  overflow: hidden;
+}
+@media(max-width:700px){
+  .game-body { grid-template-columns: 1fr; }
+  .left-panel { border-right: none !important; border-bottom: 1px solid var(--border); max-height: 50vh; }
+}
+
+/* LEFT */
+.left-panel {
+  border-right: 1px solid var(--border);
+  padding: 28px 24px;
+  overflow-y: auto;
+  display: flex; flex-direction: column; gap: 22px;
+}
+
+.bcard {
+  background: var(--ink);
+  border: 2px solid rgba(244,240,232,.18);
+  padding: 26px 22px;
+  min-height: 170px;
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+.bcard-text {
+  font-size: 16px; font-weight: 700; line-height: 1.55;
+  flex: 1;
+}
+.blank {
+  display: inline-block;
+  border-bottom: 3px solid var(--paper);
+  min-width: 100px; margin: 0 2px;
+  vertical-align: bottom;
+}
+.bcard-foot { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: rgba(244,240,232,.2); margin-top: 18px; }
+
+.phase-strip {
+  border-left: 3px solid var(--yellow);
+  padding-left: 14px;
+}
+.phase-strip h3 { font-size: 20px; color: var(--yellow); margin-bottom: 4px; }
+.phase-strip p  { font-size: 11px; color: var(--muted); line-height: 1.6; }
+
+.players-status { display: flex; flex-wrap: wrap; gap: 6px; }
+.ps-chip {
+  font-size: 11px; padding: 5px 12px;
+  border: 1px solid var(--border); color: rgba(244,240,232,.4);
+}
+.ps-chip.me     { border-color: rgba(244,240,232,.3); color: var(--paper); }
+.ps-chip.done   { border-color: rgba(233,217,78,.2); color: rgba(233,217,78,.6); background: rgba(233,217,78,.06); }
+.ps-chip.czar   { border-color: rgba(192,57,43,.3); color: rgba(192,57,43,.8); background: rgba(192,57,43,.08); }
+.ps-chip.active { background: rgba(255,255,255,.08); border-color: rgba(244,240,232,.35); color: var(--paper); }
+
+/* RIGHT */
+.right-panel { padding: 28px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; }
+
+.hand-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px,1fr));
+  gap: 10px;
+}
+
+.wcard {
+  background: var(--paper); color: var(--ink);
+  border: 2px solid transparent;
+  padding: 14px 12px;
+  min-height: 115px;
+  cursor: pointer;
+  font-family: 'Space Mono', monospace;
+  font-size: 12px; font-weight: 700; line-height: 1.5;
+  display: flex; flex-direction: column; justify-content: space-between;
+  transition: all .15s;
+  user-select: none; position: relative;
+}
+.wcard:hover  { transform: translateY(-4px) rotate(-.4deg); box-shadow: 0 12px 28px rgba(0,0,0,.5); border-color: rgba(0,0,0,.3); }
+.wcard.sel    { border-color: var(--ink); background: #fff; transform: translateY(-6px) rotate(-1deg); box-shadow: 0 16px 36px rgba(0,0,0,.55); }
+.wcard.sel::after {
+  content: '✓'; position: absolute; top: -9px; right: -9px;
+  width: 22px; height: 22px; background: var(--ink); color: var(--yellow);
+  font-size: 12px; display: flex; align-items: center; justify-content: center; border-radius: 50%;
+}
+.wcard.gone   { opacity: .22; pointer-events: none; }
+.wcard-lbl    { font-size: 9px; font-weight:400; letter-spacing:2px; text-transform: uppercase; color: rgba(0,0,0,.25); margin-top: 10px; }
+
+.action-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.status-txt { font-size: 11px; color: var(--muted); letter-spacing: .5px; }
+
+/* CZAR GRID */
+.czar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px,1fr));
+  gap: 12px;
+}
+.ccard {
+  background: var(--paper); color: var(--ink);
+  border: 3px solid transparent;
+  padding: 18px 14px; min-height: 125px;
+  cursor: pointer;
+  font-family: 'Space Mono', monospace;
+  font-size: 13px; font-weight: 700; line-height: 1.5;
+  display: flex; flex-direction: column; justify-content: space-between;
+  transition: all .15s;
+}
+.ccard:hover { transform: translateY(-4px); box-shadow: 0 12px 28px rgba(0,0,0,.5); border-color: rgba(0,0,0,.25); }
+.ccard.win   { border-color: var(--yellow) !important; background: #fffde7; transform: translateY(-6px); box-shadow: 0 16px 36px rgba(233,217,78,.25); }
+.ccard-num   { font-size: 9px; font-weight:400; letter-spacing:2px; text-transform:uppercase; color: rgba(0,0,0,.25); margin-top:10px; }
+
+/* WAITING */
+.waiting-box {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  flex: 1; gap: 16px; text-align: center; padding: 40px;
+}
+.waiting-box .spin {
+  width: 36px; height: 36px;
+  border: 2px solid var(--border);
+  border-top-color: var(--yellow);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.waiting-box p { color: var(--muted); font-size: 12px; letter-spacing:1px; }
+
+/* TOAST */
+.toast-overlay {
+  display: none; position: fixed; inset: 0; z-index: 2000;
+  background: rgba(0,0,0,.75);
+  align-items: center; justify-content: center;
+}
+.toast-overlay.on { display: flex; }
+.toast-box {
+  background: var(--ink);
+  border: 2px solid var(--yellow);
+  padding: 44px 56px;
+  text-align: center;
+  max-width: 420px; width: 90%;
+  animation: popIn .25s ease;
+}
+@keyframes popIn { from { transform: scale(.85); opacity:0; } to { transform:scale(1); opacity:1; } }
+.toast-trophy { font-size: 44px; margin-bottom: 12px; }
+.toast-name   { font-size: 52px; color: var(--yellow); line-height:.9; margin-bottom: 8px; }
+.toast-sub    { font-size: 11px; letter-spacing:3px; text-transform:uppercase; color: var(--muted); margin-bottom: 16px; }
+.toast-wcard  { background: var(--paper); color: var(--ink); padding: 12px 18px; font-size:13px; font-weight:700; line-height:1.4; margin-bottom: 20px; }
+.toast-scores { display: flex; flex-direction: column; gap: 6px; margin-bottom: 22px; }
+.toast-score-row { display: flex; justify-content: space-between; font-size: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.toast-score-row:last-child { border: none; }
+.toast-score-pts { font-weight:700; color: var(--yellow); }
+
+/* ══ MISC ══ */
+.err { color: var(--red); font-size: 11px; letter-spacing: .5px; margin-top: 6px; min-height: 16px; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════ SCREEN: CONFIG ════════════════════════════ -->
+<div class="screen on" id="s-config">
+  <div class="config-box">
+    <div class="display big-logo">CARTAS<br>CONTRA A<br>HUMANIDADE</div>
+    <div class="display tagline">— edição brasileira online —</div>
+
+    <p class="label" style="margin-bottom:18px;">configuração do firebase</p>
+
+    <div class="field-group">
+      <label>API Key</label>
+      <input id="cfg-apiKey" placeholder="AIzaSy..." />
+    </div>
+    <div class="field-group">
+      <label>Auth Domain</label>
+      <input id="cfg-authDomain" placeholder="meu-projeto.firebaseapp.com" />
+    </div>
+    <div class="field-group">
+      <label>Database URL</label>
+      <input id="cfg-dbUrl" placeholder="https://meu-projeto-default-rtdb.firebaseio.com" />
+    </div>
+    <div class="field-group">
+      <label>Project ID</label>
+      <input id="cfg-projectId" placeholder="meu-projeto" />
+    </div>
+
+    <div class="err" id="cfg-err"></div>
+    <button class="btn btn-y" style="width:100%;margin-top:12px" onclick="initFirebase()">Conectar →</button>
+
+    <p class="config-note" style="margin-top:20px">
+      Não tem um projeto Firebase?
+      <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a>
+      → Criar projeto → Realtime Database → Criar banco de dados →
+      copie as credenciais em <strong>Configurações do projeto &gt; Seus apps &gt; SDK</strong>.
+      <br><br>
+      Nas <strong>Regras</strong> do Realtime Database, coloque:<br>
+      <code style="font-size:11px; color:var(--yellow)">{"rules":{".read":true,".write":true}}</code>
+    </p>
+  </div>
+</div>
+
+<!-- ════════════════════════════ SCREEN: LOBBY ════════════════════════════ -->
+<div class="screen" id="s-lobby">
+  <div class="lobby-box">
+    <div class="display lobby-title">SALA DE ESPERA</div>
+    <div class="label" style="margin-bottom:20px">cartas contra a humanidade br</div>
+
+    <div id="lobby-create-area">
+      <div class="field-group">
+        <label>Seu nome</label>
+        <input id="lobby-name" placeholder="como você quer ser chamado" maxlength="18" />
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
+        <button class="btn btn-y" onclick="createRoom()">Criar sala</button>
+        <button class="btn btn-ghost" onclick="showJoin()">Entrar em sala →</button>
+      </div>
+    </div>
+
+    <div id="lobby-join-area" class="hidden">
+      <div class="field-group">
+        <label>Seu nome</label>
+        <input id="join-name" placeholder="como você quer ser chamado" maxlength="18" />
+      </div>
+      <div class="field-group">
+        <label>Código da sala</label>
+        <input id="join-code" placeholder="XXXX" maxlength="4" style="text-transform:uppercase;letter-spacing:6px;font-size:20px" />
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-y" onclick="joinRoom()">Entrar</button>
+        <button class="btn btn-ghost" onclick="showCreate()">← Voltar</button>
+      </div>
+    </div>
+
+    <div id="lobby-room-area" class="hidden" style="margin-top:20px">
+      <div class="room-code-display">
+        <div>
+          <div class="label">código da sala</div>
+          <div class="room-code-big" id="room-code-txt">----</div>
+        </div>
+        <button class="copy-btn" onclick="copyCode()" title="Copiar">⧉</button>
+      </div>
+      <p class="lobby-hint">Compartilhe este código com seus amigos. Mínimo 3 jogadores para iniciar.</p>
+
+      <div class="label" style="margin-bottom:10px">jogadores na sala</div>
+      <div class="players-lobby" id="lobby-players"></div>
+
+      <div class="lobby-actions">
+        <button class="btn btn-w" id="btn-start-game" onclick="hostStartGame()" disabled>Iniciar jogo</button>
+        <button class="btn btn-ghost" onclick="leaveRoom()">Sair</button>
+      </div>
+      <div class="err" id="lobby-err"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════ SCREEN: GAME ════════════════════════════ -->
+<div class="screen" id="s-game">
+
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="display tbar-logo">CCH BR</span>
+      <span class="tag" id="t-round">RODADA 1</span>
+      <span class="tag tag-y" id="t-czar">CZAR: —</span>
+    </div>
+    <div class="scores-row" id="scores-row"></div>
+  </div>
+
+  <div class="game-body">
+    <!-- LEFT -->
+    <div class="left-panel">
+      <div class="bcard">
+        <div class="bcard-text" id="bcard-text">…</div>
+        <div class="bcard-foot">Cartas Contra a Humanidade BR</div>
+      </div>
+
+      <div class="phase-strip">
+        <h3 class="display" id="phase-h">AGUARDANDO</h3>
+        <p id="phase-p"></p>
+      </div>
+
+      <div>
+        <div class="label" style="margin-bottom:10px">status</div>
+        <div class="players-status" id="players-status"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="right-panel" id="right-panel">
+      <!-- filled dynamically -->
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════ TOAST ════════════════════════════ -->
+<div class="toast-overlay" id="toast">
+  <div class="toast-box">
+    <div class="toast-trophy">🏆</div>
+    <div class="display toast-name" id="toast-name">—</div>
+    <div class="toast-sub">ganhou esta rodada!</div>
+    <div class="toast-wcard" id="toast-wcard"></div>
+    <div class="toast-scores" id="toast-scores"></div>
+    <button class="btn btn-w" id="btn-next" onclick="hostNextRound()" style="display:none">Próxima rodada →</button>
+    <p id="toast-wait" class="status-txt">aguardando o host iniciar a próxima rodada…</p>
+  </div>
+</div>
+
+<!-- ════════════════════════════ SCRIPT ════════════════════════════ -->
+<script>
+/* ──────────────────────────────────────────
+   CARD DATA
+────────────────────────────────────────── */
+const BLACK_CARDS = [
+  "__________ de cu é rola!",
+  "Dica: quando seu(ua) parceiro(a) pedir sexo oral, ao invés disso surpreenda-o com __________.",
+  "__________ é um caminho sem volta que leva a __________.",
+  "Agora um poema: Rosas são vermelhas, violetas são azuis. _______, _______.",
+  "_______ + _______ = __________.",
+  "__________ merece um high five. Toca aqui!",
+  "Os EUA enviaram __________ de pára-quedas para as crianças do Afeganistão.",
+  "A Xuxa trocou _______ por _______.",
+  "Em seu último discurso, o quê a Dilma disse?",
+  "Dizem as más línguas que o prato preferido do Trump é _______ recheado com _______.",
+  "No próximo Tropa de Elite, Capitão Nascimento descobre que milicianos estavam usando _______ para _______.",
+  "Num mundo devastado por ________, nosso único consolo é _______.",
+  "Quando eu tava viajando nas drogas, eu vi _______ se transformando em _______.",
+  "_______. Véi, na boa...",
+  "As mina pira no(a) __________!",
+  "Eu bebo para esquecer ________.",
+  "_______? Tô dentro!",
+  "O quê o Lula gosta mais que pinga?",
+  "A Medicina Alternativa começou a explorar os poderes curativos de __________.",
+  "Para atrair mais gente, o MAM inaugurou uma exposição interativa sobre __________.",
+  "O quê vou deixar de fazer durante a Quaresma?",
+  "Gente velha tem cheiro de quê?",
+  "Quando for bilionário, mandarei fazer uma estátua de 72 metros em homenagem a __________.",
+  "Cientistas comprovaram que ratos de laboratório ficam mais inteligentes depois de serem expostos a ____________.",
+  "O quê ajuda o Obama a relaxar depois do trampo?",
+  "_______. RÁ! Pegadinha do Mallandro!",
+  "________: o novo musical da Broadway.",
+  "Antropólogos descobriram recentemente uma tribo que cultua __________.",
+  "_______: testado pelas crianças, aprovado pelas mães.",
+  "O quê é tiro-e-queda pra se conseguir sexo?",
+  "Não sei quanto à 3ª Guerra Mundial, mas a 4ª será disputada com __________.",
+  "O quê tem de sobra no Paraíso?",
+  "O quê deixou minha pele pegajosa?",
+  "Qual brinquedo me faria voltar a comprar Kinder Ovo?",
+  "Qual será o próximo brinde do McLanche Feliz?",
+  "Que som é esse?",
+  "O quê minha avó acharia perturbador, mas estranhamente interessante?",
+  "O mais novo reality show da Record apresenta 10 subcelebridades morando com _______.",
+  "Mas antes de matá-lo, Mr. Bond, eu devo te mostrar isso: ___________.",
+  "O quê me causa gases incontroláveis?",
+  "Eles disseram que somos loucos. Disseram que não podíamos colocar ________ dentro de _______. Eles estavam enganados.",
+  "Passo 1: ________. Passo 2: ________. Passo 3: LUCRO!",
+  "Qual frase eu gostaria de ler no biscoito da sorte?",
+  "O quê eu não gostaria de achar no meio da feijoada?",
+  "_______. É uma cilada, Bino!",
+  "A seguir, na ESPN+, o Campeonato Mundial de _______.",
+  "O quê meus pais estão escondendo de mim?",
+  "Quando eu for Presidente do Brasil, vou criar o Ministério de ______________.",
+  "_______: gostoso até a última gota!",
+  "__________: quanto mais velho, melhor.",
+  "__________ sempre deixa a festa mais animada.",
+  "Tenho 99 problemas, mas _______ não é um deles.",
+  "Dr. Drauzio Varela, estou tendo problemas com _______ e gostaria de um conselho seu.",
+  "A excursão da escola foi um fiasco porque _______.",
+  "_______. O Novo best-seller de Paulo Coelho.",
+  "_______. Breve, nos cinemas.",
+  "Se pudesse voltar no tempo, o quê eu levaria ao passado para convencê-los de que sou poderoso?",
+  "O quê o MEC deve dar aos alunos de escolas públicas para estimulá-los?",
+  "Quais foram as últimas palavras de Michael Jackson?",
+  "A vida dos índios melhorou depois que os portugueses lhes ensinaram _______.",
+  "No próximo Natal, Papai Noel vai dar ______ para as crianças que não se comportaram.",
+  "Qual o lado bom das guerras?",
+  "Introduzindo: Futebol Extremo! É igual o futebol normal, mas com _______!",
+  "Qual é a coisa mais gay do mundo?",
+  "Esta é a mais nova dupla de heróis de sucesso: _______ & _______!",
+  "E para meu próximo truque, vou tirar _______ de dentro de _______.",
+  "Eu gostaria que _______ fosse a causa da minha morte.",
+  "A solidez do meu relacionamento se baseia em bastante _______________.",
+  "O quê Dwayne 'The Rock' Johnson come no jantar?",
+  "_______. Impossível se satisfazer com um só!",
+  "A dieta do momento é o shake de _______ da Bela Gil.",
+  "Se eu fosse um super-herói, qual seria meu poder secreto?",
+  "Sou viciado em _______.",
+  "_______? Já existe um app pra isso.",
+  "Fui ao Paraguai e comprei _______ porque lembrei de você.",
+  "Professora, não consegui terminar meu dever de casa porque _______.",
+  "J.K. Rowling vai lançar seu próximo livro: Harry Potter e _______ de fogo.",
+  "Qual é o prazer mais obscuro do Batman?",
+  "COI proíbe o consumo de _______, pois comprovou que proporcionava uma vantagem desleal aos atletas.",
+  "Num futuro pós-apocalíptico, onde o dinheiro será apenas uma lembrança distante, _______ será nossa moeda.",
+  "Qual é o melhor amigo da mulher?",
+  "O quê causou o término do meu último relacionamento?",
+  "E o Oscar de melhor _______ vai para _______?",
+  "Como perdi a virgindade?",
+  "Durante o sexo, eu gosto de imaginar _______.",
+  "No próximo filme de M. Night Shyamalan, Bruce Willis descobre que _______ na verdade era _______.",
+  "O quê tira meu sono?",
+  "É lamentável que os jovens de hoje estejam envolvidos com _______.",
+  "Qual é o cúmulo da porquice?",
+];
+
+const WHITE_CARDS = [
+  "Dinâmica de grupo","Flexão de boca","Estraga-prazeres","Piercing genital",
+  "Um filhote de crocodilo mordendo a cabeça do seu pênis","Minha vida sexual","Boquete no carro",
+  "Arnold Schwarzenegger","Bromance","A abolição da escravatura","Estereótipo","Camisinha furada",
+  "Freud explica","Complexo de Édipo","Não fede nem cheira","Polegares opositores",
+  "Stephen Hawking atendendo clientes no tele-sexo","Meu status de relacionamento",
+  "Beber Nova-Schin quente","A Legião dos Super-Heróis HUE BR","Prepúcio removido na circuncisão",
+  "Chapinha de pentelho","Lavagem (comida de porco)","Ter uma ereção em público",
+  "Calcinhas comestíveis usadas","Clareamento anal","Expelir pedra dos rins","Putas",
+  "Biscoito Passatempo","Zoofilia","Necrofilia","Menstruação","Cagando e andando. Eternamente.",
+  "Keanu Reeves","Carisma","Doping nas Paraolimpíadas","Fetiche de hentai com tentáculos",
+  "Minha coleção de Playboy's","Estupidez inconcebível","Os escravos de Jó",
+  "Acordar nu no drive-thru do Burger King","Disfunção erétil","Repassar o presente do amigo invisível",
+  "Auto-canibalismo","Egocêntrico","Limpeza étnica","Esperar até o casamento",
+  "A mão que balança o berço","Ajoelhou, então vai ter que rezar","Ouvido de tuberculoso",
+  "Períneo","O coração inocente de uma criança","Ficar com os faróis acesos",
+  "Cantar e dançar sem motivo","Terroristas","Joga no Google","Tomar uma atitude","Lepra",
+  "O mascote da cracolândia","Uma preguiça viciada em cocaína",
+  "A carreira de jogador de beisebol do Michael Jordan",
+  "Lançamento de bebê","Arremesso de anão","Sofrimento e desespero","Uma vida de tristeza",
+  "Aceitar presentes de estranhos","A cura gay","Um tapinha não dói","Uma era de servidão",
+  "Walter 'Heisenberg' White","Metanfetamina","O Rei Leônidas","Alexandre, o Grande",
+  "Flertar com o perigo","O Papa","Os evangélicos","A Ku Klux Klan","Cientologia",
+  "Comparar o tamanho do pênis","Fotos de seios","Design inteligente","Limpar a bunda",
+  "Usar a Força","Garantido e Caprichoso","Turbante","Gente pobre","Liberdade, ainda que tardia",
+  "Uma freira fogosa","Furtar sepulturas","O Código da Piroca","Catapultas","Defenestrar",
+  "Fungos","Pedófilos","Hemorroidas","Câncer de mamilo","AIDS",
+  "Um judeu usando cabelo afro","Cavalgar rumo ao pôr do sol","Pôneis malditos",
+  "Willian Bonner","Uma reviravolta de cair o queixo","Uma festa surpresa","Fogo-amigo","Briga de galo",
+  "Fazer um cafuné","Cerveja choca","Oxiúros","Coceira no toba","Ejaculação precoce",
+  "A erva do Bob Marley","Apertar um baseado","Dormir de conchinha",
+  "Uma pistola d'água carregada com urina de gato","Meus demônios internos","Uma diarreia brutal",
+  "Morrer de disenteria","Cheiro de Naftalina","Cheiro de gente velha","Pintura com os dedos",
+  "40 Tons de Rosa","A placenta","Amizade colorida","Combustão humana espontânea",
+  "Lamber a comida pra marcar território","Golden Shower (chuva dourada)","Fetiche escatológico",
+  "Testemunha de Jeová","Deus","Um mímico sofrendo ataque cardíaco",
+  "O Pac-Man tendo um orgasmo frenético","Esperma de baleia","Imaginar seus avós transando",
+  "Uma masturbação meia-boca","Não segurar a risada quando falarem sobre o Peru",
+  "Mendigos","Dar uns amassos","Praticar incesto",
+  "Que nem sua mãe","Free Willy","Sapinho","Herpes genital","Fazer uma lobotomia",
+  "Sexo entre tartarugas","Usar um decote chamativo","Células-tronco","Tomar Gardenal",
+  "Tomar Ritalina","Uma estória mela-calcinha","Soltar um peido e acabar se cagando",
+  "Esperar um arroto e acabar vomitando","Justamente o que você esperava","Darth Vader",
+  "Mandar um tuíte","Hulk","Homem-Aranha","Tom Cruise","Humor negro","Arrancar o couro cabeludo",
+  "Pré-adolescentes","Flanelinhas","Tomar Danoninho","Dar uma dedada","Sertanejo universitário",
+  "Forró com duplo sentido","Música Gospel do Capeta","Funk educativo","Malandramente",
+  "Lei Maria-da-Penha","Sacolé (suquinho; dim-dim)","Violência policial","Esconder dinheiro na cueca",
+  "Fazer suruba","Masturbação feminina","Bater punheta","Implantes de silicone assimétricos",
+  "Dançar axé","Fantasmas","A puberdade","Sem-vergonhice","Os Oompa-Loompas","Lactação",
+  "A Paz Mundial","Virado no Jiraya","RoboCop","O jeitinho brasileiro","Justin Bieber",
+  "Molhar as calças de nervosismo","Fazer a coisa certa","Amostra grátis",
+  "A mulher da previsão do tempo","Beijo no cangote","Churrasco na laje",
+  "Cristiano Ronaldo","Messi","Neymar","Nicolas Cage","Barney (How I Met Your Mother)","Jô Soares",
+  "Sherlock Holmes","Charlie Sheen","Os Vingadores","Homem de Ferro","Harry Potter","Emma Watson",
+  "Leonardo DiCaprio","Wilson (O Náufrago)","Tom Hanks","Will Smith","Angelina Jolie",
+  "Johnny Depp","Brad Pitt","O Projeto Tamar","Fazer comédia Stand-Up",
+  "Um jumento com flatulências","Na fila do banco","Um qualira","A Agenda Gay",
+  "O Retirante Nordestino","Coroinhas","Pilotos kamikazes","Ouvi no rádio","Petralhas","Tucanos",
+  "Doce vingança","Ser rico","Whiskas","O Vingador (Caverna do Dragão)","O Esqueleto (He-Man)",
+  "O fruto proibido","TPM","Tensão sexual","Pato Purific. Confie no bico do pato!","Paquerar idosos",
+  "Teu rabo","Minha bunda","Vídeo da Ana Maria Braga chorando embaixo da mesa","Mão-boba",
+  "Criança Esperança","Universidade pública","Meu corpo, minhas regras","Os nazistas",
+  "Os dinossauros","Os judeus","Poluição sonora","Capitão Nascimento levando baculejo",
+  "Tirar água do joelho","Chamar o SAMU","Depender do SUS","A equipe chinesa de ginástica artística",
+  "Recadinhos passivo-agressivos no trabalho","Uma tatuagem escondida","Roubar doce de criança",
+  "Fingir afogamento","Café da manhã balanceado","Uma boa cheirada","Aves que não voam",
+  "Ciências","Aí dentro!","Uma ereção que dura mais de 4 horas","Reclamar no PROCON",
+  "Atendente de Telemarketing","Gandhi","Gravidez na adolescência","A Bíblia Sagrada",
+  "Crianças de coleiras","Um livro de auto-ajuda","Auto-piedade","Beber, cair e levantar",
+  "Um abraço dos Ursinhos Carinhosos","Alcoolismo","Corrimento genital","Sebo","Pizza de abacaxi",
+  "Rodízio de carnes por R$ 9,90","Faustão","Pastel de vento","Pão com ovo","Farofa","Misto quente",
+  "Pênis quebrado","Torção de testículo","Exibição para fins de acasalamento",
+  "Um vídeo erótico homossexual de jiu-jitsu","Vazou na net","Hadouken","Cólera do Dragão",
+  "Leptospirose","Tétano","Jogador de LOL (League of Legends)","Gordice","Obesidade","Corno",
+  "Cobiçar a mulher do próximo","Pokemon GO","Counter-Strike","Bela, recatada e do lar",
+  "Os braços da Michelle Obama","Aborto","Seleção natural","Síndrome de Down","Um autista",
+  "Engenharia","Agricultura","BATMAN!","Um terrível acidente causado por depilação a laser",
+  "Nem a pau, Roberval!","O milagre do nascimento","Mandando ver","Ah, muleque!",
+  "Classe média sofre","Vergonha alheia","O sangue de Cristo","Desodorante Old Spice",
+  "Uma viagem para Pelotas","Dever da esposa","Coisa de mulher","Homofobia","Racismo",
+  "Os privilégios do homem branco heterossexual","Machismo","Passar o rodo","O apocalipse",
+  "A inevitável morte do universo","Aquecimento Global","Meleca no nariz","Catarro",
+  "Dividir produtos de higiene pessoal","Compartilhar agulhas",
+  "Assistir Nickelodeon sob efeito de drogas","Fingir que se importa",
+  "Assistir Cartoon Network pelado(a)","Pôr um ovo","Injeções hormonais","FHC",
+  "Michel Temer","José Sarney","Nudez artística","Sistema de cotas","Cotas raciais","Cintilante",
+  "Trauma de infância","Dívida astronômica","Fuzilamento","Um remédio para aumentar o tesão",
+  "Dorgas, manolo!","Um festival de linguiças","Probleminhas mentais","Consultores",
+  "Jóias e bijuterias","Uma autêntica comida mineira","Um paradoxo do tempo-espaço","72 virgens",
+  "Estrelas pornô","Metamorfos","Mandar nudes","Cagar para o Terceiro Mundo",
+  "Uma bactéria carnívora","A fome","Um momento de silêncio","Macumba","Uma maldição cigana",
+  "Regina Casé fazendo pole dance","Cheiro de bunda de macaco suado",
+  "Perder o filtro e falar tudo que pensa"
+];
+
+/* ──────────────────────────────────────────
+   UTILS
+────────────────────────────────────────── */
+function shuffle(arr){ const a=[...arr]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function uid(){ return Math.random().toString(36).slice(2,10); }
+function roomCode(){ const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s=''; for(let i=0;i<4;i++) s+=c[Math.floor(Math.random()*c.length)]; return s; }
+function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on')); document.getElementById(id).classList.add('on'); }
+function fmtBlack(txt){ return txt.replace(/_{2,}/g,'<span class="blank">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>'); }
+
+/* ──────────────────────────────────────────
+   STATE
+────────────────────────────────────────── */
+let db, roomRef;
+let myId   = uid();
+let myName = '';
+let roomId = '';
+let isHost = false;
+let gameState = null;  // live snapshot
+
+/* ──────────────────────────────────────────
+   FIREBASE INIT
+────────────────────────────────────────── */
+function initFirebase(){
+  const apiKey     = document.getElementById('cfg-apiKey').value.trim();
+  const authDomain = document.getElementById('cfg-authDomain').value.trim();
+  const dbUrl      = document.getElementById('cfg-dbUrl').value.trim();
+  const projectId  = document.getElementById('cfg-projectId').value.trim();
+  const err        = document.getElementById('cfg-err');
+  if(!apiKey||!dbUrl){ err.textContent='Preencha ao menos API Key e Database URL.'; return; }
+  err.textContent='';
+  try {
+    const app = firebase.initializeApp({ apiKey, authDomain, databaseURL: dbUrl, projectId });
+    db = firebase.database(app);
+    show('s-lobby');
+  } catch(e){ err.textContent = 'Erro: '+e.message; }
+}
+
+/* ──────────────────────────────────────────
+   LOBBY
+────────────────────────────────────────── */
+function showJoin(){ document.getElementById('lobby-create-area').classList.add('hidden'); document.getElementById('lobby-join-area').classList.remove('hidden'); }
+function showCreate(){ document.getElementById('lobby-join-area').classList.add('hidden'); document.getElementById('lobby-create-area').classList.remove('hidden'); }
+
+async function createRoom(){
+  myName = document.getElementById('lobby-name').value.trim();
+  if(!myName){ alert('Digite seu nome.'); return; }
+  isHost = true;
+  roomId = roomCode();
+  roomRef = db.ref('rooms/'+roomId);
+  await roomRef.set({
+    host: myId,
+    status: 'lobby',
+    players: { [myId]: { name: myName, score: 0, hand: [], joined: Date.now() } }
+  });
+  roomRef.onDisconnect().remove();
+  listenRoom();
+  openLobbyRoom();
+}
+
+async function joinRoom(){
+  myName = document.getElementById('join-name').value.trim();
+  const code = document.getElementById('join-code').value.trim().toUpperCase();
+  if(!myName||!code){ alert('Preencha nome e código.'); return; }
+  isHost = false;
+  roomId = code;
+  roomRef = db.ref('rooms/'+roomId);
+  const snap = await roomRef.once('value');
+  if(!snap.exists()){ document.getElementById('lobby-err').textContent='Sala não encontrada.'; return; }
+  const data = snap.val();
+  if(data.status !== 'lobby'){ document.getElementById('lobby-err').textContent='Este jogo já começou.'; return; }
+  await roomRef.child('players/'+myId).set({ name: myName, score: 0, hand: [], joined: Date.now() });
+  roomRef.child('players/'+myId).onDisconnect().remove();
+  listenRoom();
+  openLobbyRoom();
+}
+
+function openLobbyRoom(){
+  document.getElementById('lobby-create-area').classList.add('hidden');
+  document.getElementById('lobby-join-area').classList.add('hidden');
+  document.getElementById('lobby-room-area').classList.remove('hidden');
+  document.getElementById('room-code-txt').textContent = roomId;
+}
+
+function copyCode(){ navigator.clipboard.writeText(roomId).catch(()=>{}); }
+
+function leaveRoom(){
+  if(roomRef) roomRef.child('players/'+myId).remove();
+  location.reload();
+}
+
+/* ──────────────────────────────────────────
+   REAL-TIME LISTENER
+────────────────────────────────────────── */
+function listenRoom(){
+  roomRef.on('value', snap => {
+    if(!snap.exists()) return;
+    gameState = snap.val();
+    if(gameState.status === 'lobby') renderLobby(gameState);
+    else renderGame(gameState);
+  });
+}
+
+/* ──────────────────────────────────────────
+   LOBBY RENDER
+────────────────────────────────────────── */
+function renderLobby(state){
+  const players = Object.values(state.players||{});
+  document.getElementById('lobby-players').innerHTML = players
+    .sort((a,b)=>a.joined-b.joined)
+    .map(p=>`
+      <div class="lobby-player">
+        <span>${p.name}</span>
+        <span class="${p.name===myName ? 'you-badge' : 'host-badge'}">${p.name===myName ? 'você' : ''}</span>
+      </div>`).join('');
+  const btn = document.getElementById('btn-start-game');
+  btn.disabled = !(isHost && players.length >= 3);
+  document.getElementById('lobby-err').textContent = players.length < 3 ? `Faltam ${3-players.length} jogador(es)` : '';
+}
+
+/* ──────────────────────────────────────────
+   HOST: START GAME
+────────────────────────────────────────── */
+async function hostStartGame(){
+  if(!isHost) return;
+  const players = gameState.players;
+  const playerIds = Object.keys(players);
+  const wDeck = shuffle(WHITE_CARDS);
+  const bDeck = shuffle(BLACK_CARDS);
+  const hands = {};
+  let wi = 0;
+  playerIds.forEach(pid => {
+    hands[pid] = wDeck.slice(wi, wi+7);
+    wi += 7;
+  });
+  const remainingWhite = wDeck.slice(wi);
+  const czarId = playerIds[0];
+  await roomRef.update({
+    status: 'playing',
+    round: 1,
+    czarId,
+    blackCard: bDeck[0],
+    blackDeck: bDeck.slice(1),
+    whiteDeck: remainingWhite,
+    submitted: {},
+    hands,
+    phase: 'playing'
+  });
+}
+
+/* ──────────────────────────────────────────
+   GAME RENDER
+────────────────────────────────────────── */
+function renderGame(state){
+  if(document.getElementById('s-lobby').classList.contains('on')) show('s-game');
+
+  const players = state.players || {};
+  const playerIds = Object.keys(players);
+  const czar = players[state.czarId] || {};
+  const submitted = state.submitted || {};
+  const myHand = (state.hands && state.hands[myId]) || [];
+  const isCzar = state.czarId === myId;
+  const nonCzarIds = playerIds.filter(pid => pid !== state.czarId);
+  const allSubmitted = nonCzarIds.every(pid => submitted[pid]);
+
+  // topbar
+  document.getElementById('t-round').textContent = `RODADA ${state.round||1}`;
+  document.getElementById('t-czar').textContent  = `CZAR: ${czar.name||'?'}`;
+
+  // scores
+  document.getElementById('scores-row').innerHTML = playerIds
+    .sort((a,b)=>(players[b].score||0)-(players[a].score||0))
+    .map(pid=>{
+      const p = players[pid];
+      const cls = pid===myId ? 'me' : pid===state.czarId ? 'czar' : '';
+      return `<div class="score-chip ${cls}">${p.name}<span class="n">${p.score||0}</span></div>`;
+    }).join('');
+
+  // black card
+  document.getElementById('bcard-text').innerHTML = fmtBlack(state.blackCard||'…');
+
+  // player status chips
+  document.getElementById('players-status').innerHTML = playerIds.map(pid=>{
+    const p = players[pid];
+    let cls = pid===myId ? 'me' : '';
+    if(pid === state.czarId) cls += ' czar';
+    else if(submitted[pid]) cls += ' done';
+    return `<div class="ps-chip ${cls}">${p.name}${pid===state.czarId?' ★':submitted[pid]?' ✓':''}</div>`;
+  }).join('');
+
+  // phase
+  const rp = document.getElementById('right-panel');
+
+  if(state.phase === 'playing'){
+    document.getElementById('phase-h').textContent = isCzar ? 'AGUARDANDO' : 'SUA VEZ';
+    document.getElementById('phase-p').textContent = isCzar
+      ? `Você é o czar. Aguarde os outros jogarem suas cartas.`
+      : submitted[myId]
+        ? `Sua carta foi enviada! Aguardando os demais...`
+        : `Escolha uma carta branca da sua mão.`;
+
+    if(isCzar){
+      rp.innerHTML = `<div class="waiting-box"><div class="spin"></div><p>aguardando os jogadores...</p><p style="margin-top:8px">${Object.keys(submitted).length}/${nonCzarIds.length} cartas enviadas</p></div>`;
+    } else {
+      const alreadyDone = !!submitted[myId];
+      rp.innerHTML = `
+        <div class="label">${alreadyDone ? 'carta enviada — aguardando os outros' : 'sua mão — escolha uma carta'}</div>
+        <div class="hand-grid" id="hand-grid">
+          ${myHand.map((c,i)=>`
+            <div class="wcard ${alreadyDone?'gone':''}" onclick="selectCard(${i},this)">
+              <div>${c}</div><div class="wcard-lbl">carta branca</div>
+            </div>`).join('')}
+        </div>
+        <div class="action-row">
+          <button class="btn btn-w" id="btn-play" onclick="playCard()" disabled ${alreadyDone?'style="display:none"':''}>Jogar Carta</button>
+          <span class="status-txt">${alreadyDone ? 'carta enviada! aguardando...' : 'selecione uma carta'}</span>
+        </div>`;
+    }
+
+    // check if all submitted → host triggers czar phase
+    if(allSubmitted && isHost && state.phase==='playing'){
+      roomRef.update({ phase: 'czar' });
+    }
+  }
+
+  if(state.phase === 'czar'){
+    document.getElementById('phase-h').textContent = isCzar ? 'ESCOLHA A MELHOR' : 'CZAR DECIDE';
+    document.getElementById('phase-p').textContent = isCzar
+      ? `Leia as cartas e escolha sua favorita, ${czar.name}!`
+      : `${czar.name} está escolhendo a carta vencedora...`;
+
+    const submittedArr = shuffle(Object.entries(submitted));
+
+    if(isCzar){
+      rp.innerHTML = `
+        <div class="label">cartas jogadas — clique na vencedora</div>
+        <div class="czar-grid">
+          ${submittedArr.map(([pid,card],i)=>`
+            <div class="ccard" onclick="czarPick('${pid}','${card.replace(/'/g,"\\'")}',this)">
+              <div>${card}</div><div class="ccard-num">carta ${i+1}</div>
+            </div>`).join('')}
+        </div>`;
+    } else {
+      rp.innerHTML = `<div class="waiting-box"><div class="spin"></div><p>${czar.name} está escolhendo...</p></div>`;
+    }
+  }
+
+  // winner toast
+  if(state.winner){
+    const winner = players[state.winner];
+    document.getElementById('toast-name').textContent = (winner?.name||'?').toUpperCase();
+    document.getElementById('toast-wcard').textContent = state.winnerCard||'';
+    document.getElementById('toast-scores').innerHTML = playerIds
+      .sort((a,b)=>(players[b].score||0)-(players[a].score||0))
+      .map(pid=>`<div class="toast-score-row"><span>${players[pid].name}</span><span class="toast-score-pts">${players[pid].score||0} pts</span></div>`)
+      .join('');
+    document.getElementById('btn-next').style.display  = isHost ? 'inline-block' : 'none';
+    document.getElementById('toast-wait').style.display = isHost ? 'none' : 'block';
+    document.getElementById('toast').classList.add('on');
+  } else {
+    document.getElementById('toast').classList.remove('on');
+  }
+}
+
+/* ──────────────────────────────────────────
+   PLAYER: SELECT + PLAY CARD
+────────────────────────────────────────── */
+let selectedIdx = null;
+
+function selectCard(idx, el){
+  document.querySelectorAll('.wcard').forEach(c=>c.classList.remove('sel'));
+  el.classList.add('sel');
+  selectedIdx = idx;
+  const btn = document.getElementById('btn-play');
+  if(btn) btn.disabled = false;
+}
+
+async function playCard(){
+  if(selectedIdx === null) return;
+  const myHand = (gameState.hands && gameState.hands[myId]) || [];
+  const card = myHand[selectedIdx];
+  if(!card) return;
+
+  // remove from hand, draw new card
+  const newHand = [...myHand];
+  newHand.splice(selectedIdx, 1);
+  let wDeck = gameState.whiteDeck || [];
+  if(!wDeck.length) wDeck = shuffle(WHITE_CARDS);
+  newHand.push(wDeck[0]);
+  const newDeck = wDeck.slice(1);
+
+  await roomRef.update({
+    [`submitted/${myId}`]: card,
+    [`hands/${myId}`]: newHand,
+    whiteDeck: newDeck
+  });
+  selectedIdx = null;
+}
+
+/* ──────────────────────────────────────────
+   CZAR: PICK WINNER
+────────────────────────────────────────── */
+async function czarPick(winnerId, winnerCard, el){
+  document.querySelectorAll('.ccard').forEach(c=>c.classList.remove('win'));
+  el.classList.add('win');
+  const players = gameState.players;
+  const newScore = (players[winnerId].score||0)+1;
+  await roomRef.update({
+    [`players/${winnerId}/score`]: newScore,
+    winner: winnerId,
+    winnerCard
+  });
+}
+
+/* ──────────────────────────────────────────
+   HOST: NEXT ROUND
+────────────────────────────────────────── */
+async function hostNextRound(){
+  if(!isHost) return;
+  const state = gameState;
+  const players = state.players;
+  const playerIds = Object.keys(players);
+  const oldCzarIdx = playerIds.indexOf(state.czarId);
+  const newCzarId  = playerIds[(oldCzarIdx+1) % playerIds.length];
+  let bDeck = state.blackDeck || [];
+  if(!bDeck.length) bDeck = shuffle(BLACK_CARDS);
+  const newBlack = bDeck[0];
+  await roomRef.update({
+    round: (state.round||1)+1,
+    czarId: newCzarId,
+    blackCard: newBlack,
+    blackDeck: bDeck.slice(1),
+    submitted: {},
+    phase: 'playing',
+    winner: null,
+    winnerCard: null
+  });
+}
+</script>
+</body>
+</html>
